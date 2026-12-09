@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulasi Interaktif — Sesuai Urutan vs Greedy</title>
+<style>
+  :root{--bg:#0f1720;--panel:#16212d;--line:#243445;--text:#e8eef5;--mute:#8ea0b3;--a:#2dd4a7;--b:#f5a524}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--text);padding:16px}
+  h1{margin:0 0 4px;font-size:20px}p.s{color:var(--mute);margin:0 0 12px}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#1d2b3a;color:var(--text);padding:8px 12px;border-radius:8px}
+  button:hover{border-color:var(--a)}
+  button.on{border-color:var(--a);background:rgba(45,212,167,.15);color:var(--a)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:800px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+  .card h2{margin:0 0 6px;font-size:14px}
+  canvas{width:100%;height:auto;background:#0b1118;border-radius:8px;display:block;touch-action:none}
+  .info{margin-top:8px;min-height:64px;font-size:13px;color:var(--mute)}
+  .info b{color:var(--text)}.win{color:var(--a)}
+  .tot{font-size:18px;font-weight:700}
+  label{color:var(--mute)}
+</style>
+</head>
+<body>
+<h1>Simulasi: Sesuai Urutan vs Otomatis (Greedy)</h1>
+<p class="s">Klik area kosong untuk menambah tujuan · seret titik untuk memindah · tombol <b>Langkah</b> menjalankan satu keputusan.
+Jarak di sini garis lurus (piksel) agar konsepnya jelas; aplikasi sebenarnya memakai peta nyata.</p>
+
+<div class="bar">
+  <button id="step">⏭ Langkah</button>
+  <button id="play">▶ Putar otomatis</button>
+  <button id="reset">↺ Ulang</button>
+  <button id="rand">🎲 Acak titik</button>
+  <label>Kecepatan <input id="spd" type="range" min="1" max="10" value="5"></label>
+</div>
+
+<div class="grid">
+  <div class="card"><h2>1) Sesuai Urutan <small style="color:var(--mute)">(1 → 2 → 3 …)</small></h2>
+    <canvas id="c1" width="520" height="400"></canvas><div class="info" id="i1"></div></div>
+  <div class="card"><h2>2) Otomatis — Greedy <small style="color:var(--mute)">(selalu yang terdekat)</small></h2>
+    <canvas id="c2" width="520" height="400"></canvas><div class="info" id="i2"></div></div>
+</div>
+
+<script>
+const W = 520, H = 400;
+let start = {x: 60, y: 340};
+let dests = [{x:420,y:80},{x:110,y:90},{x:300,y:300},{x:460,y:230},{x:200,y:190}];
+let drag = null, k = 0, timer = null; // k = jumlah langkah yang sudah dijalankan
+
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const seqOrder = () => dests.map((_, i) => i);
+function greedy() {
+  const left = new Set(dests.map((_, i) => i)); let cur = start; const order = [], steps = [];
+  while (left.size) {
+    let best = -1, cand = [];
+    for (const i of left) { cand.push({i, d: dist(cur, dests[i])}); if (best < 0 || dist(cur, dests[i]) < dist(cur, dests[best])) best = i; }
+    steps.push({from: cur, best, cand}); order.push(best); left.delete(best); cur = dests[best];
+  }
+  return {order, steps};
+}
+function total(order) { let t = 0, c = start; for (const i of order) { t += dist(c, dests[i]); c = dests[i]; } return t; }
+
+function draw(cv, order, steps, upto, isGreedy) {
+  const g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
+  // titik & visit order
+  const done = order.slice(0, upto);
+  // garis yang sudah ditempuh
+  g.lineWidth = 3; g.strokeStyle = isGreedy ? '#f5a524' : '#2dd4a7'; g.beginPath(); g.moveTo(start.x, start.y);
+  done.forEach(i => g.lineTo(dests[i].x, dests[i].y)); g.stroke();
+  // kandidat (hanya Greedy): garis putus-putus dari posisi sekarang ke semua yang belum dikunjungi
+  if (isGreedy && upto < order.length) {
+    const st = steps[upto]; g.setLineDash([5, 5]); g.lineWidth = 1.5;
+    st.cand.forEach(c => {
+      const win = c.i === st.best; g.strokeStyle = win ? '#2dd4a7' : '#5d6f82';
+      g.beginPath(); g.moveTo(st.from.x, st.from.y); g.lineTo(dests[c.i].x, dests[c.i].y); g.stroke();
+      g.fillStyle = win ? '#2dd4a7' : '#8ea0b3'; g.font = '12px system-ui';
+      g.fillText(Math.round(c.d), (st.from.x + dests[c.i].x) / 2 + 4, (st.from.y + dests[c.i].y) / 2 - 4);
+    });
+    g.setLineDash([]);
+  }
+  if (!isGreedy && upto < order.length) { // tunjukkan target berikutnya
+    const cur = upto === 0 ? start : dests[order[upto - 1]];
+    g.setLineDash([5, 5]); g.strokeStyle = '#2dd4a7'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cur.x, cur.y); g.lineTo(dests[order[upto]].x, dests[order[upto]].y); g.stroke(); g.setLineDash([]);
+  }
+  // titik
+  dests.forEach((d, i) => {
+    const visit = order.indexOf(i), seen = visit < upto;
+    g.beginPath(); g.arc(d.x, d.y, 13, 0, 7); g.fillStyle = seen ? (isGreedy ? '#f5a524' : '#2dd4a7') : '#243445'; g.fill();
+    g.strokeStyle = '#8ea0b3'; g.lineWidth = 1; g.stroke();
+    g.fillStyle = seen ? '#04251c' : '#e8eef5'; g.font = 'bold 12px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(seen ? visit + 1 : (isGreedy ? '?' : i + 1), d.x, d.y);
+  });
+  g.beginPath(); g.arc(start.x, start.y, 13, 0, 7); g.fillStyle = '#fff'; g.fill();
+  g.fillStyle = '#111'; g.fillText('A', start.x, start.y);
+}
+
+function info(el, order, steps, upto, isGreedy) {
+  let covered = 0, c = start; for (let i = 0; i < upto; i++) { covered += dist(c, dests[order[i]]); c = dests[order[i]]; }
+  let t = `Ditempuh: <b>${Math.round(covered)}</b> / total <b class="tot">${Math.round(total(order))}</b><br>`;
+  if (upto >= order.length) t += '<b class="win">Selesai — semua tujuan dikunjungi.</b>';
+  else if (isGreedy) { const s = steps[upto]; t += `Langkah ${upto + 1}: dari posisi sekarang, tujuan belum dikunjungi terdekat adalah <b class="win">#${s.best + 1}</b> (jarak ${Math.round(s.cand.find(x => x.i === s.best).d)}).`; }
+  else t += `Langkah ${upto + 1}: menuju tujuan <b class="win">#${order[upto] + 1}</b> sesuai urutan input.`;
+  el.innerHTML = t;
+}
+
+function render() {
+  const g = greedy(), s = seqOrder();
+  draw(c1, s, null, Math.min(k, s.length), false);
+  draw(c2, g.order, g.steps, Math.min(k, g.order.length), true);
+  info(i1, s, null, Math.min(k, s.length), false);
+  info(i2, g.order, g.steps, Math.min(k, g.order.length), true);
+  if (k >= dests.length) {
+    const a = total(s), b = total(g.order);
+    i2.innerHTML += `<br>Greedy ${b < a ? 'lebih pendek' : b > a ? 'lebih panjang' : 'sama'} dari urutan input (${Math.round(b)} vs ${Math.round(a)}). <i>Greedy tidak dijamin optimal.</i>`;
+  }
+}
+
+const $ = id => document.getElementById(id), c1 = $('c1'), c2 = $('c2'), i1 = $('i1'), i2 = $('i2');
+function stop() { clearInterval(timer); timer = null; $('play').textContent = '▶ Putar otomatis'; $('play').classList.remove('on'); }
+$('step').onclick = () => { stop(); if (k < dests.length) k++; render(); };
+$('reset').onclick = () => { stop(); k = 0; render(); };
+$('rand').onclick = () => { stop(); k = 0; start = rp(); dests = Array.from({length: 6}, rp); render(); };
+$('play').onclick = () => {
+  if (timer) return stop();
+  if (k >= dests.length) k = 0;
+  $('play').textContent = '■ Berhenti'; $('play').classList.add('on');
+  const run = () => { if (k < dests.length) { k++; render(); } else stop(); };
+  timer = setInterval(run, 1600 - $('spd').value * 140); run();
+};
+$('spd').oninput = () => { if (timer) { clearInterval(timer); timer = setInterval(() => { if (k < dests.length) { k++; render(); } else stop(); }, 1600 - $('spd').value * 140); } };
+function rp() { return {x: 30 + Math.random() * (W - 60), y: 30 + Math.random() * (H - 60)}; }
+
+// interaksi: seret / tambah titik (di kedua kanvas)
+function pos(cv, e) { const r = cv.getBoundingClientRect(); return {x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height}; }
+[c1, c2].forEach(cv => {
+  cv.addEventListener('pointerdown', e => {
+    const p = pos(cv, e); stop();
+    if (dist(p, start) < 16) drag = 'start';
+    else { const i = dests.findIndex(d => dist(p, d) < 16); if (i >= 0) drag = i; else { dests.push(p); k = 0; render(); return; } }
+    cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', e => { if (drag === null) return; const p = pos(cv, e); (drag === 'start' ? start : dests[drag]).x = p.x; (drag === 'start' ? start : dests[drag]).y = p.y; render(); });
+  cv.addEventListener('pointerup', () => drag = null);
+  cv.addEventListener('contextmenu', e => { e.preventDefault(); const p = pos(cv, e); const i = dests.findIndex(d => dist(p, d) < 16); if (i >= 0 && dests.length > 1) { dests.splice(i, 1); k = 0; render(); } });
+});
+render();
+</script>
+</body>
+</html>
