@@ -37,7 +37,7 @@ Setelah semua titik dikunjungi, panel membandingkan total jarak kedua cara.
 2. Atur urutan tujuan dengan tombol ▲ ▼ atau hapus dengan ✕ (tombol **Contoh Jakarta** mengisi data contoh).
 3. Pilih cara menjalankan rute dan ukuran jarak, lalu **Hitung Rute**.
 4. Hasil: garis rute berwarna per ruas, urutan kunjungan bernomor pada marker, jarak tiap ruas, dan total.
-5. Ekstra: **▶ Simulasi perjalanan** (mobil bergerak menyusuri rute) dan **◢ Tampilan 3D** (peta dimiringkan dengan perspektif).
+5. Ekstra: **▶ Simulasi perjalanan** (mobil bergerak menyusuri rute)
 
 ## Template rute
 
@@ -95,7 +95,6 @@ test/algo.test.js   tes otomatis algoritma
 2. **`compute()`**: (a) tentukan urutan — `sequentialOrder` atau `greedyOrder(M)` dengan `M` dari `roadMatrix()` / `haversineMatrix()`; (b) panggil `roadRoute()` satu kali untuk seluruh titik berurutan (OSRM mengembalikan `legs` berisi jarak dan geometri tiap ruas); (c) `render()`.
 3. **`render()`** menggambar polyline berwarna per ruas, menomori ulang marker sesuai urutan kunjungan, mengisi daftar ruas + total, dan panel alasan Greedy.
 4. **`play()`**: menggabungkan geometri semua ruas, menghitung panjang kumulatif, lalu `requestAnimationFrame` menginterpolasi posisi mobil berdasarkan jarak tempuh; marker tujuan meredup saat dicapai.
-5. **Tampilan 3D**: CSS `perspective` + `rotateX` pada kontainer peta. Ini efek visual murni (bukan render 3D bangunan); marker ikut miring.
 
 ## Batasan yang diketahui
 - OSRM *demo server* untuk pemakaian ringan/pembelajaran, ada batas laju dan jumlah titik; untuk produksi gunakan server sendiri.
